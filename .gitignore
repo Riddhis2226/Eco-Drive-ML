@@ -1,0 +1,25 @@
+# Python & uv virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Secrets & local environment
+.env
+
+# Raw & local processed data (cloud source of truth is Hugging Face Dataset)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*.parquet
+
+# Local MLflow tracking & Jupyter checkpoints
+mlruns/
+mlflow.db
+.ipynb_checkpoints/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
