@@ -1,0 +1,103 @@
+{
+  "primary_target": "comb08",
+  "champion_model": "catboost",
+  "best_params": {
+    "lightgbm": {
+      "n_estimators": 526,
+      "learning_rate": 0.11127784666282942,
+      "num_leaves": 71,
+      "min_child_samples": 14,
+      "subsample": 0.90980377321229,
+      "colsample_bytree": 0.6920874660897889,
+      "reg_alpha": 0.0002366028514042949,
+      "reg_lambda": 0.056727864793041
+    },
+    "xgboost": {
+      "n_estimators": 501,
+      "learning_rate": 0.08166118011791393,
+      "max_depth": 5,
+      "min_child_weight": 10.770454329858621,
+      "subsample": 0.8777243706586128,
+      "colsample_bytree": 0.6662576444519992,
+      "reg_alpha": 0.07158714383119803,
+      "reg_lambda": 0.004809461967501573
+    },
+    "catboost": {
+      "iterations": 783,
+      "learning_rate": 0.10349159431272631,
+      "depth": 9,
+      "l2_leaf_reg": 8.851575461468945
+    }
+  },
+  "comb08_benchmark": [
+    {
+      "model": "ridge",
+      "rmse": 7.398675069182612,
+      "mae": 4.64528473177726,
+      "r2": 0.9430218896748146,
+      "mape": 12.655790268296856
+    },
+    {
+      "model": "lightgbm",
+      "rmse": 6.523477361672597,
+      "mae": 3.2364777172634276,
+      "r2": 0.9557046179642009,
+      "mape": 6.313192290188698
+    },
+    {
+      "model": "xgboost",
+      "rmse": 6.381747902518883,
+      "mae": 3.382094565982783,
+      "r2": 0.9576084378202895,
+      "mape": 7.285569188481139
+    },
+    {
+      "model": "catboost",
+      "rmse": 5.866998138777126,
+      "mae": 3.07037471400164,
+      "r2": 0.9641712189214878,
+      "mape": 6.482247688810805
+    },
+    {
+      "model": "stacking",
+      "rmse": 5.958836326397246,
+      "mae": 3.032141940686621,
+      "r2": 0.9630407588363992,
+      "mape": 6.264290399653843
+    }
+  ],
+  "comb08_conformal_90": {
+    "empirical_coverage": 0.7082999733119829,
+    "mean_interval_width": 6.424640910167556,
+    "median_interval_width": 6.424640910167554
+  },
+  "multi_target_2024_2026": {
+    "city08": {
+      "rmse": 8.626347692321845,
+      "mae": 4.358350477330707,
+      "r2": 0.936512721378202,
+      "mape": 8.494407191335576,
+      "empirical_coverage": 0.7072324526287697,
+      "mean_interval_width": 6.336699962013109,
+      "median_interval_width": 6.336699962013107
+    },
+    "comb08": {
+      "rmse": 7.7006877759779755,
+      "mae": 4.030657807474113,
+      "r2": 0.9382752750851397,
+      "mape": 8.174243011096905,
+      "empirical_coverage": 0.7082999733119829,
+      "mean_interval_width": 6.637505506148997,
+      "median_interval_width": 6.637505506148997
+    },
+    "co2_tailpipe_gpm": {
+      "rmse": 34.962977363863416,
+      "mae": 21.41628397169661,
+      "r2": 0.968660833799952,
+      "mape": 7.78145232102754,
+      "empirical_coverage": 0.8249266079530291,
+      "mean_interval_width": 74.79170402529746,
+      "median_interval_width": 74.79170402529746
+    }
+  }
+}
