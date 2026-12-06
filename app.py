@@ -14,12 +14,13 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import shap
 from dotenv import load_dotenv
 from huggingface_hub import hf_hub_download
 
 from src.classification import INT_TO_TIER, normalize_probabilities
 from src.config import ALL_MODEL_FEATURES, GHG_TIER_LABELS, MIN_YEAR, MODELS_DIR, PROCESSED_DIR
-from src.diagnostics import explain_single_vehicle
+from src.diagnostics import _aggregate_shap_to_original_features
 from src.modeling import predict_with_intervals
 
 load_dotenv()
@@ -32,6 +33,12 @@ except ImportError:
 
     def _zero_gpu(fn: Any) -> Any:
         return fn
+
+
+@_zero_gpu
+def _zerogpu_keepalive() -> str:
+    """Register a lightweight ZeroGPU entrypoint while keeping CPU tree inference instant."""
+    return "ok"
 
 
 HF_DATASET_REPO = os.getenv("HF_DATASET_REPO", "RS2226/eco_drive_ml-metadata")
@@ -325,7 +332,9 @@ def load_runtime_assets() -> dict[str, Any]:
         "conf_co2": joblib.load(
             _resolve_file(MODELS_DIR / "conformal_co2_tailpipe_gpm.joblib", "models/conformal_co2_tailpipe_gpm.joblib")
         ),
-        "shap_model": joblib.load(_resolve_file(MODELS_DIR / "champion_comb08.joblib", "models/champion_comb08.joblib")),
+        "shap_model": (shap_pipe := joblib.load(_resolve_file(MODELS_DIR / "champion_comb08.joblib", "models/champion_comb08.joblib"))),
+        "shap_explainer": shap.TreeExplainer(shap_pipe.named_steps["model"]),
+        "shap_feat_names": list(shap_pipe.named_steps["preprocessor"].get_feature_names_out()),
         "ghg_clf": joblib.load(
             _resolve_file(MODELS_DIR / "champion_ghg_classifier.joblib", "models/champion_ghg_classifier.joblib")
         ),
@@ -431,7 +440,6 @@ def _format_feature_value(feat: str, val: Any) -> str:
     return str(val)
 
 
-@_zero_gpu
 def predict_vehicle(
     year: int,
     make: str,
@@ -536,8 +544,24 @@ def predict_vehicle(
     else:
         cf_html = ""
 
-    # Plain-English feature impact chart
-    base_val, contrib = explain_single_vehicle(assets["shap_model"], row)
+    # Plain-English feature impact chart (uses startup-cached TreeExplainer for <50ms latency)
+    x_trans = assets["shap_model"].named_steps["preprocessor"].transform(row)
+    raw_shap = np.asarray(assets["shap_explainer"].shap_values(x_trans), dtype=float)
+    base_val = float(np.asarray(assets["shap_explainer"].expected_value).reshape(-1)[0])
+    agg_df = _aggregate_shap_to_original_features(raw_shap, assets["shap_feat_names"])
+    contrib = (
+        pd.DataFrame(
+            {
+                "feature": agg_df.columns,
+                "shap_value": agg_df.iloc[0].to_numpy(dtype=float),
+                "feature_value": [row.iloc[0][c] for c in agg_df.columns],
+            }
+        )
+        .assign(abs_val=lambda d: d["shap_value"].abs())
+        .sort_values("abs_val", ascending=False)
+        .drop(columns=["abs_val"])
+        .reset_index(drop=True)
+    )
     top_c = contrib.head(8).iloc[::-1]
     y_labels = [
         f"{FEATURE_LABELS.get(r.feature, r.feature)}: {_format_feature_value(r.feature, r.feature_value)}"
