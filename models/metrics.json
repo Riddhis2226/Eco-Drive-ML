@@ -1,0 +1,377 @@
+{
+  "run_id": "run_20261206_103756",
+  "regression_2024_2026": {
+    "city08": {
+      "conformity_score": "gamma",
+      "rmse": 8.80342315609531,
+      "mae": 4.45587080836753,
+      "r2": 0.9338795273635094,
+      "mape": 8.596039994480469,
+      "empirical_coverage": 0.7301841473178543,
+      "mean_interval_width": 8.54098416612375,
+      "median_interval_width": 5.047855539775735,
+      "n_fit": 17230,
+      "n_calib": 2651
+    },
+    "comb08": {
+      "conformity_score": "gamma",
+      "rmse": 7.733755492888328,
+      "mae": 4.053310870907806,
+      "r2": 0.9377440295264068,
+      "mape": 8.316219782325497,
+      "empirical_coverage": 0.7523352014945289,
+      "mean_interval_width": 9.24360218555499,
+      "median_interval_width": 5.948977803156843,
+      "n_fit": 17230,
+      "n_calib": 2651
+    },
+    "co2_tailpipe_gpm": {
+      "conformity_score": "absolute",
+      "rmse": 35.774876482257774,
+      "mae": 22.377591140824066,
+      "r2": 0.9671884380040282,
+      "mape": 8.276243257970982,
+      "empirical_coverage": 0.8182546036829463,
+      "mean_interval_width": 76.8202028438177,
+      "median_interval_width": 76.8202028438177,
+      "n_fit": 17230,
+      "n_calib": 2651
+    }
+  },
+  "classification_2024_2026": {
+    "model": "xgboost",
+    "calibration": "uncalibrated",
+    "classes": [
+      "Low",
+      "Moderate",
+      "Green Leader"
+    ],
+    "macro_f1": 0.9373137900577574,
+    "weighted_f1": 0.9351657233372876,
+    "balanced_accuracy": 0.9363114817266903,
+    "accuracy": 0.9348638547784304,
+    "macro_pr_auc": 0.9802160079812964,
+    "macro_roc_auc": 0.9894766587186593,
+    "log_loss": 0.18400202160064244,
+    "multiclass_brier": 0.10240310329938358,
+    "per_class_pr_auc": {
+      "Low": 0.9841013437124119,
+      "Moderate": 0.9608433637948913,
+      "Green Leader": 0.9957033164365856
+    },
+    "per_class_brier": {
+      "Low": 0.03595601073930474,
+      "Moderate": 0.05112401691018057,
+      "Green Leader": 0.015323075649898267
+    },
+    "confusion_matrix": [
+      [
+        1166,
+        142,
+        0
+      ],
+      [
+        32,
+        1295,
+        31
+      ],
+      [
+        0,
+        39,
+        1041
+      ]
+    ]
+  },
+  "cluster_summary": [
+    {
+      "cluster_id": 0,
+      "n_vehicles": 315,
+      "median_comb_mpg": 95.0,
+      "median_co2_gpm": 0.0,
+      "median_displ": 0.0,
+      "ev_share_pct": 97.8,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 1,
+      "n_vehicles": 125,
+      "median_comb_mpg": 41.0,
+      "median_co2_gpm": 216.0,
+      "median_displ": 2.0,
+      "ev_share_pct": 100.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 21,
+      "n_vehicles": 95,
+      "median_comb_mpg": 30.0,
+      "median_co2_gpm": 300.0,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 22,
+      "n_vehicles": 167,
+      "median_comb_mpg": 29.0,
+      "median_co2_gpm": 302.0,
+      "median_displ": 1.6,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 26,
+      "n_vehicles": 97,
+      "median_comb_mpg": 29.0,
+      "median_co2_gpm": 306.44827586206895,
+      "median_displ": 1.6,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 23,
+      "n_vehicles": 100,
+      "median_comb_mpg": 28.0,
+      "median_co2_gpm": 319.0,
+      "median_displ": 2.5,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 4,
+      "n_vehicles": 208,
+      "median_comb_mpg": 27.0,
+      "median_co2_gpm": 329.5,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 27,
+      "n_vehicles": 91,
+      "median_comb_mpg": 27.0,
+      "median_co2_gpm": 332.0,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 9,
+      "n_vehicles": 88,
+      "median_comb_mpg": 25.0,
+      "median_co2_gpm": 355.48,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 5,
+      "n_vehicles": 118,
+      "median_comb_mpg": 24.0,
+      "median_co2_gpm": 364.0,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 6,
+      "n_vehicles": 172,
+      "median_comb_mpg": 24.0,
+      "median_co2_gpm": 371.0,
+      "median_displ": 2.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 24,
+      "n_vehicles": 118,
+      "median_comb_mpg": 23.0,
+      "median_co2_gpm": 386.39130434782606,
+      "median_displ": 2.4,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 10,
+      "n_vehicles": 84,
+      "median_comb_mpg": 22.0,
+      "median_co2_gpm": 414.0,
+      "median_displ": 3.5,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 19,
+      "n_vehicles": 101,
+      "median_comb_mpg": 22.0,
+      "median_co2_gpm": 404.0,
+      "median_displ": 3.5,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": -1,
+      "n_vehicles": 1131,
+      "median_comb_mpg": 22.0,
+      "median_co2_gpm": 404.0,
+      "median_displ": 3.0,
+      "ev_share_pct": 25.1,
+      "turbo_share_pct": 56.4
+    },
+    {
+      "cluster_id": 25,
+      "n_vehicles": 163,
+      "median_comb_mpg": 22.0,
+      "median_co2_gpm": 413.0,
+      "median_displ": 3.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 17,
+      "n_vehicles": 97,
+      "median_comb_mpg": 21.0,
+      "median_co2_gpm": 433.0,
+      "median_displ": 3.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 3,
+      "n_vehicles": 142,
+      "median_comb_mpg": 21.0,
+      "median_co2_gpm": 418.5,
+      "median_displ": 3.3,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 9.9
+    },
+    {
+      "cluster_id": 11,
+      "n_vehicles": 96,
+      "median_comb_mpg": 21.0,
+      "median_co2_gpm": 423.1904761904762,
+      "median_displ": 3.6500000000000004,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 7,
+      "n_vehicles": 189,
+      "median_comb_mpg": 21.0,
+      "median_co2_gpm": 421.0,
+      "median_displ": 3.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 15,
+      "n_vehicles": 102,
+      "median_comb_mpg": 20.5,
+      "median_co2_gpm": 433.5,
+      "median_displ": 3.0,
+      "ev_share_pct": 29.4,
+      "turbo_share_pct": 32.4
+    },
+    {
+      "cluster_id": 8,
+      "n_vehicles": 82,
+      "median_comb_mpg": 20.0,
+      "median_co2_gpm": 445.0,
+      "median_displ": 3.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 16,
+      "n_vehicles": 137,
+      "median_comb_mpg": 19.0,
+      "median_co2_gpm": 468.0,
+      "median_displ": 4.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 20,
+      "n_vehicles": 180,
+      "median_comb_mpg": 19.0,
+      "median_co2_gpm": 467.36842105263156,
+      "median_displ": 3.6,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 18,
+      "n_vehicles": 144,
+      "median_comb_mpg": 18.0,
+      "median_co2_gpm": 493.72222222222223,
+      "median_displ": 3.7,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 14,
+      "n_vehicles": 102,
+      "median_comb_mpg": 17.0,
+      "median_co2_gpm": 513.0,
+      "median_displ": 5.5,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 0.0
+    },
+    {
+      "cluster_id": 12,
+      "n_vehicles": 150,
+      "median_comb_mpg": 17.0,
+      "median_co2_gpm": 510.5,
+      "median_displ": 4.0,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 100.0
+    },
+    {
+      "cluster_id": 13,
+      "n_vehicles": 262,
+      "median_comb_mpg": 16.0,
+      "median_co2_gpm": 555.4375,
+      "median_displ": 5.3,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 1.9
+    },
+    {
+      "cluster_id": 2,
+      "n_vehicles": 144,
+      "median_comb_mpg": 15.0,
+      "median_co2_gpm": 592.4666666666667,
+      "median_displ": 5.3,
+      "ev_share_pct": 0.0,
+      "turbo_share_pct": 3.5
+    }
+  ],
+  "significant_drift_features": [
+    "years_since_2008",
+    "vclass",
+    "gear_count",
+    "charge240",
+    "is_ev_or_phev",
+    "trans_type",
+    "make",
+    "has_ev_motor",
+    "fuel_primary",
+    "cylinders",
+    "displ",
+    "has_start_stop",
+    "displ_per_cyl",
+    "drive_clean"
+  ],
+  "quality_gates": {
+    "thresholds": {
+      "comb08_r2_min": 0.85,
+      "comb08_conformal_coverage_min": 0.72,
+      "ghg_macro_f1_min": 0.88
+    },
+    "passed": {
+      "comb08_r2": true,
+      "comb08_conformal_coverage": true,
+      "ghg_macro_f1": true
+    },
+    "all_passed": true
+  }
+}

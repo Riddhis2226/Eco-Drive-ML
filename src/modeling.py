@@ -146,6 +146,7 @@ def build_regressor_pipeline(
             "random_seed": RANDOM_STATE,
             "verbose": 0,
             "thread_count": -1,
+            "allow_writing_files": False,
         }
         defaults.update(cfg)
         estimator = CatBoostRegressor(**defaults)
@@ -168,11 +169,7 @@ def tune_regressor_optuna(
     n_trials: int = 15,
     n_splits: int = 5,
 ) -> tuple[dict[str, Any], float, list[float]]:
-    """Run Optuna TPE hyperparameter optimization with GroupKFold CV grouped by base_model.
-
-    Returns:
-        (best_params, best_cv_rmse, trial_history_rmses)
-    """
+    """Run Optuna TPE hyperparameter optimization with GroupKFold CV grouped by base_model."""
     gkf = GroupKFold(n_splits=n_splits)
     splits = list(gkf.split(X_train, y_train, groups=groups))
     trial_history: list[float] = []
@@ -247,6 +244,7 @@ def build_stacking_pipeline(
         "random_seed": RANDOM_STATE,
         "verbose": 0,
         "thread_count": -1,
+        "allow_writing_files": False,
         **best_params_by_model.get("catboost", {}),
     }
 
@@ -276,11 +274,12 @@ def fit_split_conformal(
     years_train: pd.Series,
     calib_start_year: int = 2022,
     confidence_level: float = 0.90,
+    conformity_score: str = "absolute",
 ) -> tuple[SplitConformalRegressor, dict[str, int]]:
     """Fit base estimator on earlier years and conformalize on recent pre-test years via MAPIE 1.6.
 
-    Using recent pre-holdout years (2022-2023) as the conformal calibration set aligns
-    nonconformity residuals with the modern EV/hybrid variance regime before evaluating on 2024-2026.
+    Use conformity_score="gamma" for strictly positive heteroscedastic MPG/MPGe targets so
+    interval widths scale proportionally across ICE (15-45 MPG) and EV (60-150 MPGe) regimes.
     """
     calib_mask = years_train >= calib_start_year
     fit_mask = ~calib_mask
@@ -292,7 +291,7 @@ def fit_split_conformal(
     conformal = SplitConformalRegressor(
         estimator=estimator,
         confidence_level=confidence_level,
-        conformity_score="absolute",
+        conformity_score=conformity_score,
         prefit=True,
     )
     conformal.conformalize(X_calib, y_calib)
