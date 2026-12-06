@@ -3,7 +3,7 @@
 [CI — Lint & ML Contract Tests](https://www.google.com/search?q=https://github.com/Riddhis2226/eco-drive-ml/actions/workflows/ci.yml)
 [CD — Deploy to HF Spaces](https://www.google.com/search?q=https://github.com/Riddhis2226/eco-drive-ml/actions/workflows/deploy_hf_space.yml)
 [Live Space](https://www.google.com/search?q=https://huggingface.co/spaces/RS2226/eco-drive-ml)
-[Direct App](https://www.google.com/search?q=https://rs2226-eco-drive-ml.hf.space)
+[Direct App](https://huggingface.co/spaces/RS2226/eco-drive-ml)
 
 
 
@@ -12,7 +12,7 @@
 
 * **Live Web App (Full-Screen):** https://www.google.com/search?q=https://rs2226-eco-drive-ml.hf.space
 
-* **Hugging Face Space:** https://www.google.com/search?q=https://huggingface.co/spaces/RS2226/eco-drive-ml
+* **Hugging Face Space:** [https://huggingface.co/spaces/RS2226/eco-drive-ml]
 
 * **Published Dataset & Model Artifacts:** https://huggingface.co/datasets/RS2226/eco_drive_ml-metadata
 
