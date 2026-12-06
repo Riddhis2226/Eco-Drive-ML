@@ -23,3 +23,7 @@ mlflow.db
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Trained model binaries (hosted on Hugging Face Hub) & CatBoost temp logs
+models/*.joblib
+**/catboost_info/ 
