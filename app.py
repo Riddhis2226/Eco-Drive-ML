@@ -24,6 +24,16 @@ from src.modeling import predict_with_intervals
 
 load_dotenv()
 
+try:
+    import spaces
+
+    _zero_gpu = spaces.GPU(duration=30)
+except ImportError:
+
+    def _zero_gpu(fn: Any) -> Any:
+        return fn
+
+
 HF_DATASET_REPO = os.getenv("HF_DATASET_REPO", "RS2226/eco_drive_ml-metadata")
 HF_TOKEN = os.getenv("HF_TOKEN")
 
@@ -421,6 +431,7 @@ def _format_feature_value(feat: str, val: Any) -> str:
     return str(val)
 
 
+@_zero_gpu
 def predict_vehicle(
     year: int,
     make: str,
