@@ -1,0 +1,44 @@
+name: CT — Automated EPA Refresh, Retraining & Quality Gates
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"  # Monthly on the 1st at 06:00 UTC
+
+jobs:
+  retrain-and-sync:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET_REPO: RS2226/eco_drive_ml-metadata
+      HF_HUB_DISABLE_XET: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Refresh EPA 2008-2026 dataset (Parquet mode)
+        run: uv run python -m pipelines.run_data_pipeline --skip-postgres
+
+      - name: Run automated training pipeline & enforce quality gates
+        run: uv run python -m pipelines.run_training_pipeline --no-postgres
+
+      - name: Sync Parquets & trained models to Hugging Face Hub Dataset
+        if: ${{ env.HF_TOKEN != '' }}
+        run: uv run python -m pipelines.sync_to_hf --from-parquet
+
+      - name: Upload metrics.json artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecodrive-ml-metrics
+          path: models/metrics.json

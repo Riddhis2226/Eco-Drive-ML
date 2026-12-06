@@ -1,0 +1,54 @@
+name: CD — Deploy Gradio App to Hugging Face Spaces
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app.py"
+      - "requirements.txt"
+      - "src/**"
+      - "models/metrics.json"
+      - ".github/workflows/deploy_hf_space.yml"
+
+jobs:
+  deploy-space:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_SPACE_REPO: RS2226/eco-drive-ml
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install huggingface_hub
+        run: pip install --upgrade huggingface-hub
+
+      - name: Sync app.py, requirements.txt, src/, and models/metrics.json to HF Space
+        run: |
+          python - << 'EOF'
+          import os
+          from huggingface_hub import CommitOperationAdd, HfApi
+          from pathlib import Path
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space_id = os.environ["HF_SPACE_REPO"]
+
+          ops = [
+              CommitOperationAdd(path_in_repo="app.py", path_or_fileobj="app.py"),
+              CommitOperationAdd(path_in_repo="requirements.txt", path_or_fileobj="requirements.txt"),
+          ]
+          if Path("models/metrics.json").exists():
+              ops.append(CommitOperationAdd(path_in_repo="models/metrics.json", path_or_fileobj="models/metrics.json"))
+
+          for py_file in sorted(Path("src").glob("*.py")):
+              ops.append(CommitOperationAdd(path_in_repo=py_file.as_posix(), path_or_fileobj=str(py_file)))
+
+          api.create_commit(
+              repo_id=space_id,
+              repo_type="space",
+              operations=ops,
+              commit_message="Deploy EcoDrive-ML Gradio 6 app from GitHub Actions",
+          )
+          print(f"Deployed {len(ops)} files to https://huggingface.co/spaces/{space_id}")
+          EOF

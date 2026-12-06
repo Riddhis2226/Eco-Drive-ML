@@ -1,7 +1,8 @@
-"""Sync curated local PostgreSQL tables to the Hugging Face Hub Dataset deployment store."""
+"""Sync curated Parquet tables & trained ML models to Hugging Face Hub Dataset store."""
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
 import time
@@ -12,14 +13,30 @@ from typing import TypeVar
 from dotenv import load_dotenv
 from huggingface_hub import CommitOperationAdd, HfApi
 
-from src.config import PROCESSED_DIR
+from src.config import MODELS_DIR, PROCESSED_DIR
 from src.db import get_pg_engine, read_table_from_pg
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
 
-TABLES_TO_SYNC: list[str] = ["raw_epa_vehicles", "ml_features"]
+PG_TABLES: list[str] = ["raw_epa_vehicles", "ml_features"]
+PARQUET_ARTIFACTS: list[str] = [
+    "raw_epa_vehicles.parquet",
+    "ml_features.parquet",
+    "drift_audit.parquet",
+    "umap_clusters.parquet",
+    "top_anomalies.parquet",
+]
+MODEL_ARTIFACTS: list[str] = [
+    "conformal_comb08.joblib",
+    "conformal_city08.joblib",
+    "conformal_co2_tailpipe_gpm.joblib",
+    "champion_comb08.joblib",
+    "champion_ghg_classifier.joblib",
+    "metrics.json",
+]
+
 T = TypeVar("T")
 
 
@@ -50,39 +67,53 @@ def _with_retry(func: Callable[[], T], attempts: int = 5, base_delay: float = 2.
     raise RuntimeError("Retry loop exhausted unexpectedly") from last_exc
 
 
-def sync_postgres_to_hf_dataset(
+def sync_artifacts_to_hf(
     repo_id: str | None = None,
     token: str | None = None,
+    from_postgres: bool = True,
     export_dir: Path = PROCESSED_DIR,
+    models_dir: Path = MODELS_DIR,
 ) -> None:
-    """Export PostgreSQL tables to Parquet and push them in one atomic Hugging Face commit."""
-    target_repo = repo_id or os.getenv("HF_DATASET_REPO")
+    """Export PostgreSQL tables (if local) and push Parquets + models in one atomic HF commit."""
+    target_repo = repo_id or os.getenv("HF_DATASET_REPO", "RS2226/eco_drive_ml-metadata")
     hf_token = token or os.getenv("HF_TOKEN")
-    if not target_repo or not hf_token:
-        raise ValueError("Both HF_DATASET_REPO and HF_TOKEN must be set in .env to sync.")
+    if not hf_token:
+        raise ValueError("HF_TOKEN must be set in .env or environment variables to sync.")
 
     export_dir.mkdir(parents=True, exist_ok=True)
-    engine = get_pg_engine()
+
+    if from_postgres and os.getenv("DATABASE_URL"):
+        engine = get_pg_engine()
+        for table in PG_TABLES:
+            df = read_table_from_pg(table, engine=engine)
+            out_path = export_dir / f"{table}.parquet"
+            df.to_parquet(out_path, index=False)
+            logger.info("Exported %s (%d rows) from PostgreSQL.", out_path.name, len(df))
 
     operations: list[CommitOperationAdd] = []
-    row_summary: list[str] = []
-    for table in TABLES_TO_SYNC:
-        df = read_table_from_pg(table, engine=engine)
-        parquet_path = export_dir / f"{table}.parquet"
-        df.to_parquet(parquet_path, index=False)
-        operations.append(
-            CommitOperationAdd(
-                path_in_repo=parquet_path.name,
-                path_or_fileobj=str(parquet_path),
+    uploaded_names: list[str] = []
+
+    for fname in PARQUET_ARTIFACTS:
+        fpath = export_dir / fname
+        if fpath.exists():
+            operations.append(CommitOperationAdd(path_in_repo=fname, path_or_fileobj=str(fpath)))
+            uploaded_names.append(fname)
+
+    for fname in MODEL_ARTIFACTS:
+        fpath = models_dir / fname
+        if fpath.exists():
+            operations.append(
+                CommitOperationAdd(path_in_repo=f"models/{fname}", path_or_fileobj=str(fpath))
             )
-        )
-        row_summary.append(f"{table}={len(df)}")
-        logger.info("Exported %s (%d rows) from PostgreSQL.", parquet_path.name, len(df))
+            uploaded_names.append(f"models/{fname}")
+
+    if not operations:
+        raise FileNotFoundError("No Parquet or model artifacts found to upload.")
 
     api = HfApi(token=hf_token)
     _with_retry(lambda: api.create_repo(repo_id=target_repo, repo_type="dataset", exist_ok=True))
 
-    commit_msg = f"Sync PostgreSQL tables ({', '.join(row_summary)})"
+    commit_msg = f"Sync {len(operations)} EcoDrive-ML artifacts ({', '.join(uploaded_names[:4])}...)"
     _with_retry(
         lambda: api.create_commit(
             repo_id=target_repo,
@@ -91,8 +122,20 @@ def sync_postgres_to_hf_dataset(
             commit_message=commit_msg,
         )
     )
-    logger.info("Synced %s to hf://datasets/%s", ", ".join(row_summary), target_repo)
+    logger.info("Synced %d artifacts to hf://datasets/%s", len(operations), target_repo)
+
+
+def main() -> None:
+    """CLI entrypoint for Hugging Face Dataset artifact synchronization."""
+    parser = argparse.ArgumentParser(description="Sync EcoDrive-ML Parquets & models to HF Hub.")
+    parser.add_argument(
+        "--from-parquet",
+        action="store_true",
+        help="Upload local Parquet + model files directly without querying PostgreSQL (CI mode)",
+    )
+    args = parser.parse_args()
+    sync_artifacts_to_hf(from_postgres=not args.from_parquet)
 
 
 if __name__ == "__main__":
-    sync_postgres_to_hf_dataset()
+    main()
