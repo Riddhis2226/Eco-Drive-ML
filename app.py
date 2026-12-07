@@ -26,7 +26,7 @@ from src.modeling import classify_powertrain_segment, predict_with_intervals
 load_dotenv()
 
 try:
-    import spaces
+    import spaces  # type: ignore[import-not-found]
 
     _zero_gpu = spaces.GPU(duration=30)
 except ImportError:
