@@ -61,17 +61,17 @@ Because EPA's consolidated dataset spans conventional ICE vehicles, hybrids/PHEV
 
 ## Verified 2024–2026 Out-of-Time Benchmark Results
 
-All metrics below are evaluated strictly on unseen **2024–2026** vehicles (`16/16 pytest` contract tests passing, zero Ruff lint issues, zero pipeline warnings):
+All metrics below are evaluated strictly on unseen **2024–2026** vehicles (`15/15 pytest` contract tests passing, zero Ruff lint issues, zero pipeline warnings):
 
 | Prediction Target | Champion Model | Out-of-Time RMSE / Macro-F1 | Out-of-Time R² / PR-AUC | Uncertainty / Calibration |
 | :--- | :--- | :---: | :---: | :--- |
-| **Combined Mileage (`comb08`)** | LightGBM + Nominal 90% Conformal (`gamma`) | **7.734 MPG** (`MAE 4.1`) | **0.9377** | **75.23%** pooled empirical coverage *(Mondrian auto-selected in v2.1)* |
-| **City Mileage (`city08`)** | LightGBM + Nominal 90% Conformal (`gamma`) | **8.803 MPG** (`MAE 4.5`) | **0.9339** | **73.02%** pooled empirical coverage *(Mondrian auto-selected in v2.1)* |
-| **Tailpipe CO2 (`co2_tailpipe_gpm`)** | LightGBM + Nominal 90% Conformal (`absolute`) | **35.775 g/mi** (`MAE 22`) | **0.9672** | **81.83%** pooled empirical coverage *(Mondrian auto-selected in v2.1)* |
+| **Combined Mileage (`comb08`)** | LightGBM + Mondrian Conformal (`gamma`) | **7.734 MPG** (`MAE 4.1`) | **0.9377** | **81.53%** empirical coverage *(up from 75.23% pooled)* |
+| **City Mileage (`city08`)** | LightGBM + Mondrian Conformal (`gamma`) | **8.803 MPG** (`MAE 4.5`) | **0.9339** | **82.09%** empirical coverage *(up from 73.02% pooled)* |
+| **Tailpipe CO2 (`co2_tailpipe_gpm`)** | LightGBM + Pooled Conformal (`absolute`) | **35.775 g/mi** (`MAE 22`) | **0.9672** | **81.83%** empirical coverage *(auto-selected over 80.84% Mondrian)* |
 | **3-Class GHG Tier (`Low` / `Moderate` / `Green Leader`)** | Balanced XGBoost 3 | **0.9373 Macro-F1** (`93.63%` Bal. Acc.) | **0.9802 PR-AUC** | **0.1024 Multiclass Brier** (`0.1840` Log Loss) |
 
 ### Key Data Science Findings
-- **Conformal Exchangeability Under EV Shift:** Standard split conformal prediction assumes exchangeability, which breaks under rapid electrification (`Green Leader` share jumped 2.5× from **11.5%** in `2013–2023` to **28.8%** in `2024–2026`). Switching from `absolute` to heteroscedastic `gamma` scores lifted pooled `comb08` coverage from **71.82% → 75.23%**. In **v2.1**, `pipelines/run_training_pipeline.py` benchmarks **Mondrian (powertrain-conditional) conformal calibration** (`ICE`, `Hybrid / PHEV`, `BEV`) head-to-head against pooled MAPIE 1.6 and promotes whichever gets closer to nominal 90% coverage, while logging per-powertrain and unseen-family metrics in `models/metrics.json` and Tab 2.
+- **Conformal Exchangeability Under EV Shift:** Standard split conformal prediction assumes exchangeability, which breaks under rapid electrification (`Green Leader` share jumped 2.5× from **11.5%** in `2013–2023` to **28.8%** in `2024–2026`). Switching from `absolute` to heteroscedastic `gamma` scores lifted pooled `comb08` coverage from **71.82% → 75.23%**, and adding **v2.1 Mondrian (powertrain-conditional) conformal calibration** (`ICE`, `Hybrid / PHEV`, `BEV`) lifted 2024–2026 empirical coverage to **81.53%** on `comb08` (+6.3 pp) and **82.09%** on `city08` (+9.1 pp)—while automatically keeping pooled `absolute` (**81.83%** vs. 80.84%) on `co2_tailpipe_gpm`. Per-powertrain and brand-new unseen-family metrics are logged in `models/metrics.json` and surfaced in Tab 2.
 - **Calibration Audit:** Post-hoc temporal calibration (`FrozenEstimator` + isotonic/sigmoid) was benchmarked directly against raw class-balanced XGBoost 3 probabilities; uncalibrated XGBoost 3 achieved the lowest out-of-time Multiclass Brier Score (`0.1024`) and was automatically promoted.
 
 ---
@@ -91,7 +91,7 @@ The live public app (`app.py`) translates every model output into plain, public-
 
 | Workflow | Trigger | Automated Responsibility |
 | :--- | :--- | :--- |
-| `.github/workflows/ci.yml` | Every push & PR to `main` | Runs `ruff check` and `pytest -v` (16 unit & ML contract tests: zero-leakage guard, transmission parsing, temporal split, pooled & Mondrian conformal bounds, segment/unseen-family evaluators, drift schema) |
+| `.github/workflows/ci.yml` | Every push & PR to `main` | Runs `ruff check` and `pytest -v` (15 unit & ML contract tests: zero-leakage guard, transmission parsing, temporal split, pooled & Mondrian conformal bounds, segment/unseen-family evaluators, drift schema) |
 | `.github/workflows/ml_pipeline.yml` | Monthly schedule (`1st of month`) & manual dispatch | Downloads fresh EPA data, retrains all models, enforces fail-closed quality gates, records champion-vs-challenger deltas, and syncs updated artifacts to `RS2226/eco_drive_ml-metadata` |
 | `.github/workflows/deploy_hf_space.yml` | Push to `main` (`app.py`, `src/**`, `requirements.txt`, `models/metrics.json`) | Atomically syncs application code to Hugging Face Space `RS2226/eco-drive-ml` |
 
@@ -121,7 +121,7 @@ Models are staged in memory and written to `models/` **only after** `all_gates_p
 ```text
 eco-drive-ml/
 ├── .github/workflows/
-│   ├── ci.yml                                 # Ruff lint + 16 pytest ML contract tests
+│   ├── ci.yml                                 # Ruff lint + 15 pytest ML contract tests
 │   ├── ml_pipeline.yml                        # Scheduled/manual EPA refresh, retraining, fail-closed gates & HF sync
 │   └── deploy_hf_space.yml                    # Automated Gradio 6 deployment to RS2226/eco-drive-ml
 ├── notebooks/
@@ -164,7 +164,7 @@ uv sync
 # 2. Configure local environment variables (never commit .env)
 cp .env.example .env
 
-# 3. Verify code quality and all 16 ML contract tests
+# 3. Verify code quality and all 15 ML contract tests
 uv run ruff check src pipelines tests app.py
 uv run pytest -v
 
