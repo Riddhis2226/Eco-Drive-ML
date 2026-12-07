@@ -15,8 +15,13 @@ from src.config import TRAIN_END_YEAR
 from src.diagnostics import classify_psi_flag, compute_temporal_drift
 from src.modeling import (
     build_regressor_pipeline,
+    classify_powertrain_segment,
+    evaluate_by_powertrain_segment,
     evaluate_conformal_intervals,
+    evaluate_unseen_model_families,
+    fit_mondrian_conformal,
     fit_split_conformal,
+    get_test_groups,
     predict_with_intervals,
     split_temporal_data,
 )
@@ -37,13 +42,17 @@ def _synthetic_ml_features(n_rows: int = 240) -> pd.DataFrame:
     )
     co2 = np.where(is_ev == 1, 0.0, np.clip(8887.0 / comb08, 120.0, 700.0))
     ghg_tier = np.where(comb08 >= 42.0, "Green Leader", np.where(comb08 >= 24.0, "Moderate", "Low"))
+    base_models = [
+        f"NewEV_{i % 5}" if (years[i] > TRAIN_END_YEAR and i % 4 == 0) else f"Model_{i % 20}"
+        for i in range(n_rows)
+    ]
 
     return pd.DataFrame(
         {
             "vehicle_id": np.arange(1, n_rows + 1),
             "year": years,
             "make": rng.choice(["Toyota", "Honda", "Ford", "Tesla", "BMW"], size=n_rows),
-            "base_model": [f"Model_{i % 25}" for i in range(n_rows)],
+            "base_model": base_models,
             "vclass": rng.choice(["Compact Cars", "Midsize Cars", "Standard SUV 4WD"], size=n_rows),
             "drive_clean": rng.choice(["FWD", "AWD_4WD", "RWD"], size=n_rows),
             "fuel_primary": np.where(is_ev == 1, "Electricity", "Regular Gasoline"),
@@ -97,6 +106,48 @@ def test_mapie_conformal_intervals_are_ordered_and_finite() -> None:
     diag = evaluate_conformal_intervals(y_te, y_low, y_high)
     assert 0.0 <= diag["empirical_coverage"] <= 1.0
     assert diag["mean_interval_width"] > 0.0
+
+
+def test_mondrian_conformal_and_segment_evaluators() -> None:
+    """Mondrian conformal regressor and segment/unseen-family audits must partition test rows cleanly."""
+    df = _synthetic_ml_features(n_rows=320)
+    X_tr, y_tr, grp_tr, yrs_tr, X_te, y_te = split_temporal_data(df, target="comb08")
+    grp_te = get_test_groups(df, target="comb08")
+
+    conformal, _ = fit_mondrian_conformal(
+        build_regressor_pipeline("ridge", {"alpha": 1.0}),
+        X_tr,
+        y_tr,
+        yrs_tr,
+        calib_start_year=2022,
+        confidence_level=0.90,
+        conformity_score="gamma",
+        min_group_size=10,
+    )
+    y_pred, y_low, y_high = predict_with_intervals(conformal, X_te)
+    assert np.all(np.isfinite(y_pred))
+    assert np.all(y_low <= y_high)
+
+    seg_report = evaluate_by_powertrain_segment(X_te, y_te, y_pred, y_low, y_high)
+    assert sum(int(v["n_samples"]) for v in seg_report.values()) == len(y_te)
+    assert "ICE" in seg_report and "BEV" in seg_report
+
+    fam_report = evaluate_unseen_model_families(grp_tr, grp_te, y_te, y_pred, y_low, y_high)
+    assert sum(int(v["n_samples"]) for v in fam_report.values()) == len(y_te)
+    assert "seen_families" in fam_report and "unseen_families" in fam_report
+
+
+def test_powertrain_segment_classifier_separates_ice_hybrid_bev() -> None:
+    """Powertrain segment classifier must distinguish BEV, Hybrid / PHEV, and ICE."""
+    sample = pd.DataFrame(
+        {
+            "fuel_primary": ["Electricity", "Regular Gasoline", "Regular Gasoline"],
+            "is_ev_or_phev": [1, 1, 0],
+            "has_ev_motor": [1, 1, 0],
+            "displ": [0.0, 2.0, 3.5],
+        }
+    )
+    assert classify_powertrain_segment(sample).tolist() == ["BEV", "Hybrid / PHEV", "ICE"]
 
 
 def test_classification_probabilities_sum_to_one_and_metrics_valid() -> None:

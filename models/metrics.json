@@ -1,32 +1,162 @@
 {
-  "run_id": "run_20261206_103756",
+  "schema_version": "2.1.0",
+  "run_id": "run_20261207_144141",
+  "feature_schema": [
+    "displ",
+    "cylinders",
+    "displ_per_cyl",
+    "gear_count",
+    "is_turbo",
+    "is_supercharged",
+    "has_start_stop",
+    "is_dual_fuel",
+    "is_ev_or_phev",
+    "has_ev_motor",
+    "charge240",
+    "years_since_2008",
+    "make",
+    "vclass",
+    "drive_clean",
+    "fuel_primary",
+    "trans_type"
+  ],
   "regression_2024_2026": {
     "city08": {
+      "nominal_confidence_level": 0.9,
       "conformity_score": "gamma",
+      "calibration_strategy": "mondrian_gamma",
+      "pooled_empirical_coverage": 0.7301841473178543,
+      "mondrian_empirical_coverage": 0.8209234053909794,
       "rmse": 8.80342315609531,
       "mae": 4.45587080836753,
       "r2": 0.9338795273635094,
       "mape": 8.596039994480469,
-      "empirical_coverage": 0.7301841473178543,
-      "mean_interval_width": 8.54098416612375,
-      "median_interval_width": 5.047855539775735,
+      "empirical_coverage": 0.8209234053909794,
+      "mean_interval_width": 18.009114468372843,
+      "median_interval_width": 4.73964122756518,
       "n_fit": 17230,
-      "n_calib": 2651
+      "n_calib": 2651,
+      "by_powertrain": {
+        "ICE": {
+          "n_samples": 2023,
+          "rmse": 1.4293069305344916,
+          "mae": 1.0456477581398618,
+          "r2": 0.9060861740826524,
+          "empirical_coverage": 0.8279782501235788,
+          "mean_interval_width": 3.7240634540205435,
+          "median_interval_width": 3.6730298465493973
+        },
+        "Hybrid / PHEV": {
+          "n_samples": 797,
+          "rmse": 3.882693780146712,
+          "mae": 2.703485968255614,
+          "r2": 0.8879130138540813,
+          "empirical_coverage": 0.7202007528230866,
+          "mean_interval_width": 7.482756005875939,
+          "median_interval_width": 6.621228096791285
+        },
+        "BEV": {
+          "n_samples": 927,
+          "rmse": 17.20006098943549,
+          "mae": 13.404664711474076,
+          "r2": 0.197721026277341,
+          "empirical_coverage": 0.8921251348435815,
+          "mean_interval_width": 58.23367314868,
+          "median_interval_width": 55.728801577797064
+        }
+      },
+      "by_model_family_novelty": {
+        "seen_families": {
+          "n_samples": 3390,
+          "rmse": 7.81217356503909,
+          "mae": 3.8212526715343387,
+          "r2": 0.9433523169415872,
+          "empirical_coverage": 0.8191740412979351,
+          "mean_interval_width": 15.929672616834292,
+          "median_interval_width": 4.522532952953071
+        },
+        "unseen_families": {
+          "n_samples": 357,
+          "rmse": 15.293723861507882,
+          "mae": 10.482076645523046,
+          "r2": 0.831401155545913,
+          "empirical_coverage": 0.8375350140056023,
+          "mean_interval_width": 37.755074907352345,
+          "median_interval_width": 50.46803922369821
+        }
+      }
     },
     "comb08": {
+      "nominal_confidence_level": 0.9,
       "conformity_score": "gamma",
+      "calibration_strategy": "mondrian_gamma",
+      "pooled_empirical_coverage": 0.7523352014945289,
+      "mondrian_empirical_coverage": 0.8153189218041099,
       "rmse": 7.733755492888328,
       "mae": 4.053310870907806,
       "r2": 0.9377440295264068,
       "mape": 8.316219782325497,
-      "empirical_coverage": 0.7523352014945289,
-      "mean_interval_width": 9.24360218555499,
-      "median_interval_width": 5.948977803156843,
+      "empirical_coverage": 0.8153189218041099,
+      "mean_interval_width": 15.068577336624571,
+      "median_interval_width": 5.5539760120500645,
       "n_fit": 17230,
-      "n_calib": 2651
+      "n_calib": 2651,
+      "by_powertrain": {
+        "ICE": {
+          "n_samples": 2023,
+          "rmse": 1.6765407230524232,
+          "mae": 1.2344738611236918,
+          "r2": 0.8891790233848726,
+          "empirical_coverage": 0.8339100346020761,
+          "mean_interval_width": 4.562023508201873,
+          "median_interval_width": 4.496379955042009
+        },
+        "Hybrid / PHEV": {
+          "n_samples": 797,
+          "rmse": 3.64564055395362,
+          "mae": 2.6400917122398484,
+          "r2": 0.8758208474245306,
+          "empirical_coverage": 0.7114178168130489,
+          "mean_interval_width": 7.475293794667931,
+          "median_interval_width": 6.924537618380491
+        },
+        "BEV": {
+          "n_samples": 927,
+          "rmse": 14.973288333414503,
+          "mae": 11.419915984447856,
+          "r2": 0.245031786516128,
+          "empirical_coverage": 0.8640776699029126,
+          "mean_interval_width": 44.52554106676326,
+          "median_interval_width": 42.91149693647816
+        }
+      },
+      "by_model_family_novelty": {
+        "seen_families": {
+          "n_samples": 3390,
+          "rmse": 6.755036225898089,
+          "mae": 3.4857065559149465,
+          "r2": 0.9482994907829531,
+          "empirical_coverage": 0.8218289085545722,
+          "mean_interval_width": 13.538313756526628,
+          "median_interval_width": 5.354509100956399
+        },
+        "unseen_families": {
+          "n_samples": 357,
+          "rmse": 13.945098011891742,
+          "mae": 9.443166971260178,
+          "r2": 0.828733341028061,
+          "empirical_coverage": 0.7535014005602241,
+          "mean_interval_width": 29.599651668647027,
+          "median_interval_width": 39.933856781359914
+        }
+      }
     },
     "co2_tailpipe_gpm": {
+      "nominal_confidence_level": 0.9,
       "conformity_score": "absolute",
+      "calibration_strategy": "pooled_absolute",
+      "pooled_empirical_coverage": 0.8182546036829463,
+      "mondrian_empirical_coverage": 0.808380037363224,
       "rmse": 35.774876482257774,
       "mae": 22.377591140824066,
       "r2": 0.9671884380040282,
@@ -35,7 +165,56 @@
       "mean_interval_width": 76.8202028438177,
       "median_interval_width": 76.8202028438177,
       "n_fit": 17230,
-      "n_calib": 2651
+      "n_calib": 2651,
+      "by_powertrain": {
+        "ICE": {
+          "n_samples": 2023,
+          "rmse": 35.793118918782184,
+          "mae": 24.53785895986393,
+          "r2": 0.8618352226204138,
+          "empirical_coverage": 0.8156203657933762,
+          "mean_interval_width": 76.82020284381771,
+          "median_interval_width": 76.8202028438177
+        },
+        "Hybrid / PHEV": {
+          "n_samples": 797,
+          "rmse": 52.18017669388009,
+          "mae": 37.81256769429902,
+          "r2": 0.8340186989099087,
+          "empirical_coverage": 0.6135508155583438,
+          "mean_interval_width": 76.82020284381768,
+          "median_interval_width": 76.8202028438177
+        },
+        "BEV": {
+          "n_samples": 927,
+          "rmse": 6.034573579738976,
+          "mae": 4.392803534527219,
+          "r2": null,
+          "empirical_coverage": 1.0,
+          "mean_interval_width": 76.82020284381768,
+          "median_interval_width": 76.8202028438177
+        }
+      },
+      "by_model_family_novelty": {
+        "seen_families": {
+          "n_samples": 3390,
+          "rmse": 36.49416191561514,
+          "mae": 23.063194796144263,
+          "r2": 0.9630970877101339,
+          "empirical_coverage": 0.8135693215339233,
+          "mean_interval_width": 76.8202028438177,
+          "median_interval_width": 76.8202028438177
+        },
+        "unseen_families": {
+          "n_samples": 357,
+          "rmse": 28.03980325614242,
+          "mae": 15.86723710290961,
+          "r2": 0.9807812232029955,
+          "empirical_coverage": 0.8627450980392157,
+          "mean_interval_width": 76.8202028438177,
+          "median_interval_width": 76.8202028438177
+        }
+      }
     }
   },
   "classification_2024_2026": {
@@ -373,5 +552,13 @@
       "ghg_macro_f1": true
     },
     "all_passed": true
+  },
+  "champion_vs_challenger": {
+    "has_previous_champion": true,
+    "previous_run_id": "run_20261206_103756",
+    "comb08_r2_delta": 0.0,
+    "comb08_coverage_delta": 0.063,
+    "ghg_macro_f1_delta": 0.0,
+    "promoted": true
   }
 }

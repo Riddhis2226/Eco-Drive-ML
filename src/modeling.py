@@ -1,4 +1,4 @@
-"""Leakage-free regression modeling, Optuna HPO, Stacking, and MAPIE 1.6 Conformal Intervals."""
+"""Leakage-free regression modeling, Optuna HPO, Stacking, and Conformal Uncertainty."""
 
 from __future__ import annotations
 
@@ -33,6 +33,20 @@ logger = logging.getLogger(__name__)
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
+def classify_powertrain_segment(df: pd.DataFrame) -> pd.Series:
+    """Classify vehicles into BEV, Hybrid / PHEV, or ICE strictly from physical input specs."""
+    fuel = df["fuel_primary"].astype(str)
+    is_ev_phev = pd.to_numeric(df["is_ev_or_phev"], errors="coerce").fillna(0).astype(int)
+    has_motor = pd.to_numeric(df["has_ev_motor"], errors="coerce").fillna(0).astype(int)
+    displ = pd.to_numeric(df["displ"], errors="coerce").fillna(0.0)
+
+    is_bev = (fuel == "Electricity") | ((is_ev_phev == 1) & (displ <= 0.01))
+    is_hybrid = (~is_bev) & ((is_ev_phev == 1) | (has_motor == 1))
+
+    segments = np.where(is_bev, "BEV", np.where(is_hybrid, "Hybrid / PHEV", "ICE"))
+    return pd.Series(segments, index=df.index, name="powertrain_segment")
+
+
 def split_temporal_data(
     df: pd.DataFrame,
     target: str,
@@ -56,6 +70,13 @@ def split_temporal_data(
         test_df[ALL_MODEL_FEATURES],
         test_df[target].astype(float),
     )
+
+
+def get_test_groups(df: pd.DataFrame, target: str) -> pd.Series:
+    """Return base_model group labels aligned with the temporal test split for a target."""
+    valid = df.dropna(subset=[target])
+    test_df = valid.loc[valid["split_set"] == "test"].reset_index(drop=True)
+    return test_df["base_model"].astype(str)
 
 
 def build_preprocessor() -> ColumnTransformer:
@@ -94,10 +115,11 @@ def evaluate_regression(
         if np.any(nonzero_mask)
         else float("nan")
     )
+    r2_val = float(r2_score(y_t, y_p)) if len(y_t) >= 2 and np.std(y_t) > 1e-9 else float("nan")
     return {
         "rmse": float(root_mean_squared_error(y_t, y_p)),
         "mae": float(mean_absolute_error(y_t, y_p)),
-        "r2": float(r2_score(y_t, y_p)),
+        "r2": r2_val,
         "mape": mape,
     }
 
@@ -267,6 +289,80 @@ def build_stacking_pipeline(
     )
 
 
+class MondrianConformalRegressor:
+    """Powertrain-conditional (Mondrian) split conformal regressor.
+
+    Computes separate finite-sample conformal quantiles per powertrain segment
+    (BEV, Hybrid / PHEV, ICE) so uncertainty bands adapt to distinct residual
+    scales under temporal EV distribution shift.
+    """
+
+    def __init__(
+        self,
+        estimator: Pipeline,
+        confidence_level: float = 0.90,
+        conformity_score: str = "gamma",
+        min_group_size: int = 25,
+    ) -> None:
+        self.estimator = estimator
+        self.confidence_level = float(confidence_level)
+        self.conformity_score = conformity_score
+        self.min_group_size = int(min_group_size)
+        self.group_quantiles_: dict[str, float] = {}
+        self.global_quantile_: float = 0.0
+
+    @staticmethod
+    def _finite_sample_quantile(scores: np.ndarray, confidence_level: float) -> float:
+        n = len(scores)
+        q_level = min(1.0, float(np.ceil((n + 1) * confidence_level) / n))
+        return float(np.quantile(scores, q_level, method="higher"))
+
+    def _compute_scores(self, y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
+        residuals = np.abs(y_true - y_pred)
+        if self.conformity_score == "gamma":
+            return residuals / np.maximum(np.abs(y_pred), 1.0)
+        return residuals
+
+    def conformalize(self, X_calib: pd.DataFrame, y_calib: pd.Series) -> MondrianConformalRegressor:
+        """Calibrate per-powertrain conformal quantiles on a held-out calibration window."""
+        y_true = np.asarray(y_calib, dtype=float)
+        y_pred = np.asarray(self.estimator.predict(X_calib), dtype=float)
+        scores = self._compute_scores(y_true, y_pred)
+        self.global_quantile_ = self._finite_sample_quantile(scores, self.confidence_level)
+
+        segments = classify_powertrain_segment(X_calib).to_numpy()
+        self.group_quantiles_ = {}
+        for seg in ("ICE", "Hybrid / PHEV", "BEV"):
+            mask = segments == seg
+            if int(np.sum(mask)) >= self.min_group_size:
+                self.group_quantiles_[seg] = self._finite_sample_quantile(
+                    scores[mask], self.confidence_level
+                )
+            else:
+                self.group_quantiles_[seg] = self.global_quantile_
+        return self
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        """Return point predictions from the underlying fitted estimator."""
+        return np.asarray(self.estimator.predict(X), dtype=float)
+
+    def predict_interval(self, X: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+        """Return point predictions and (n, 2) conformal [lower, upper] bounds."""
+        y_pred = self.predict(X)
+        segments = classify_powertrain_segment(X).to_numpy()
+        q_vals = np.array(
+            [self.group_quantiles_.get(seg, self.global_quantile_) for seg in segments],
+            dtype=float,
+        )
+        if self.conformity_score == "gamma":
+            half_width = q_vals * np.maximum(np.abs(y_pred), 1.0)
+        else:
+            half_width = q_vals
+        lower = y_pred - half_width
+        upper = y_pred + half_width
+        return y_pred, np.column_stack([lower, upper])
+
+
 def fit_split_conformal(
     estimator: Pipeline,
     X_train: pd.DataFrame,
@@ -299,8 +395,36 @@ def fit_split_conformal(
     return conformal, split_info
 
 
+def fit_mondrian_conformal(
+    estimator: Pipeline,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    years_train: pd.Series,
+    calib_start_year: int = 2022,
+    confidence_level: float = 0.90,
+    conformity_score: str = "gamma",
+    min_group_size: int = 25,
+) -> tuple[MondrianConformalRegressor, dict[str, int]]:
+    """Fit base estimator on earlier years and calibrate powertrain-conditional quantiles."""
+    calib_mask = years_train >= calib_start_year
+    fit_mask = ~calib_mask
+
+    X_fit, y_fit = X_train.loc[fit_mask], y_train.loc[fit_mask]
+    X_calib, y_calib = X_train.loc[calib_mask], y_train.loc[calib_mask]
+
+    estimator.fit(X_fit, y_fit)
+    conformal = MondrianConformalRegressor(
+        estimator=estimator,
+        confidence_level=confidence_level,
+        conformity_score=conformity_score,
+        min_group_size=min_group_size,
+    ).conformalize(X_calib, y_calib)
+    split_info = {"n_fit": int(len(X_fit)), "n_calib": int(len(X_calib))}
+    return conformal, split_info
+
+
 def predict_with_intervals(
-    conformal_model: SplitConformalRegressor,
+    conformal_model: SplitConformalRegressor | MondrianConformalRegressor,
     X: pd.DataFrame,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return 1D point predictions plus lower and upper conformal bounds."""
@@ -330,3 +454,62 @@ def evaluate_conformal_intervals(
         "mean_interval_width": float(np.mean(widths)),
         "median_interval_width": float(np.median(widths)),
     }
+
+
+def evaluate_by_powertrain_segment(
+    X_test: pd.DataFrame,
+    y_true: pd.Series | np.ndarray,
+    y_pred: np.ndarray,
+    y_lower: np.ndarray,
+    y_upper: np.ndarray,
+) -> dict[str, dict[str, float | int]]:
+    """Compute point accuracy, empirical coverage, and interval width per powertrain segment."""
+    segments = classify_powertrain_segment(X_test).to_numpy()
+    y_t = np.asarray(y_true, dtype=float)
+    results: dict[str, dict[str, float | int]] = {}
+
+    for seg in ("ICE", "Hybrid / PHEV", "BEV"):
+        mask = segments == seg
+        n_seg = int(np.sum(mask))
+        if n_seg == 0:
+            continue
+        pt = evaluate_regression(y_t[mask], y_pred[mask])
+        cf = evaluate_conformal_intervals(y_t[mask], y_lower[mask], y_upper[mask])
+        results[seg] = {
+            "n_samples": n_seg,
+            "rmse": pt["rmse"],
+            "mae": pt["mae"],
+            "r2": pt["r2"] if np.isfinite(pt["r2"]) else None,
+            **cf,
+        }
+    return results
+
+
+def evaluate_unseen_model_families(
+    groups_train: pd.Series,
+    groups_test: pd.Series,
+    y_true: pd.Series | np.ndarray,
+    y_pred: np.ndarray,
+    y_lower: np.ndarray,
+    y_upper: np.ndarray,
+) -> dict[str, dict[str, float | int]]:
+    """Evaluate holdout performance separately on seen vs. completely unseen base_model families."""
+    seen_set = set(groups_train.astype(str).unique())
+    is_seen = groups_test.astype(str).isin(seen_set).to_numpy()
+    y_t = np.asarray(y_true, dtype=float)
+
+    results: dict[str, dict[str, float | int]] = {}
+    for label, mask in (("seen_families", is_seen), ("unseen_families", ~is_seen)):
+        n_rows = int(np.sum(mask))
+        if n_rows == 0:
+            continue
+        pt = evaluate_regression(y_t[mask], y_pred[mask])
+        cf = evaluate_conformal_intervals(y_t[mask], y_lower[mask], y_upper[mask])
+        results[label] = {
+            "n_samples": n_rows,
+            "rmse": pt["rmse"],
+            "mae": pt["mae"],
+            "r2": pt["r2"] if np.isfinite(pt["r2"]) else None,
+            **cf,
+        }
+    return results

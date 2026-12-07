@@ -21,7 +21,7 @@ from huggingface_hub import hf_hub_download
 from src.classification import INT_TO_TIER, normalize_probabilities
 from src.config import ALL_MODEL_FEATURES, GHG_TIER_LABELS, MIN_YEAR, MODELS_DIR, PROCESSED_DIR
 from src.diagnostics import _aggregate_shap_to_original_features
-from src.modeling import predict_with_intervals
+from src.modeling import classify_powertrain_segment, predict_with_intervals
 
 load_dotenv()
 
@@ -320,6 +320,11 @@ def load_runtime_assets() -> dict[str, Any]:
 
     metrics_path = _resolve_file(MODELS_DIR / "metrics.json", "models/metrics.json")
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    schema_feats = metrics.get("feature_schema")
+    if schema_feats and list(schema_feats) != list(ALL_MODEL_FEATURES):
+        raise RuntimeError(
+            f"Artifact feature schema mismatch: expected {ALL_MODEL_FEATURES}, got {schema_feats}"
+        )
 
     return {
         "features": features_df,
@@ -490,17 +495,27 @@ def predict_vehicle(
         "High Emissions": "eco-card-accent-rose",
     }[public_tier]
 
+    seg_name = str(classify_powertrain_segment(row).iloc[0])
+    reg_m = assets["metrics"]["regression_2024_2026"]
+    comb_seg_cov = reg_m["comb08"].get("by_powertrain", {}).get(seg_name, {}).get(
+        "empirical_coverage", reg_m["comb08"]["empirical_coverage"]
+    )
+    city_seg_cov = reg_m["city08"].get("by_powertrain", {}).get(seg_name, {}).get(
+        "empirical_coverage", reg_m["city08"]["empirical_coverage"]
+    )
+    unit_label = "MPGe" if seg_name == "BEV" else "MPG"
+
     kpi_html = f"""
     <div class="eco-kpi-grid">
       <div class="eco-card eco-card-accent-teal">
-        <div class="eco-label">Combined Mileage</div>
-        <div class="eco-value">{comb_p[0]:.1f} <span class="eco-unit">MPG / MPGe</span></div>
-        <div class="eco-sub">Expected range: {max(comb_lo[0], 0.0):.1f} – {comb_hi[0]:.1f}</div>
+        <div class="eco-label">Combined Mileage ({seg_name})</div>
+        <div class="eco-value">{comb_p[0]:.1f} <span class="eco-unit">{unit_label}</span></div>
+        <div class="eco-sub">Nominal 90% range: {max(comb_lo[0], 0.0):.1f} – {comb_hi[0]:.1f} ({comb_seg_cov:.1%} verified)</div>
       </div>
       <div class="eco-card eco-card-accent-sky">
-        <div class="eco-label">City Mileage</div>
-        <div class="eco-value">{city_p[0]:.1f} <span class="eco-unit">MPG / MPGe</span></div>
-        <div class="eco-sub">Expected range: {max(city_lo[0], 0.0):.1f} – {city_hi[0]:.1f}</div>
+        <div class="eco-label">City Mileage ({seg_name})</div>
+        <div class="eco-value">{city_p[0]:.1f} <span class="eco-unit">{unit_label}</span></div>
+        <div class="eco-sub">Nominal 90% range: {max(city_lo[0], 0.0):.1f} – {city_hi[0]:.1f} ({city_seg_cov:.1%} verified)</div>
       </div>
       <div class="eco-card eco-card-accent-amber">
         <div class="eco-label">Est. Yearly Fuel &amp; CO2</div>
@@ -622,7 +637,7 @@ def predict_vehicle(
     return kpi_html, cf_html, tier_probs, fig_why, similar.round(1)
 
 
-def build_accuracy_views(metrics: dict[str, Any], theme_mode: str = "light") -> tuple[str, pd.DataFrame, go.Figure, go.Figure]:
+def build_accuracy_views(metrics: dict[str, Any], theme_mode: str = "light") -> tuple[str, pd.DataFrame, pd.DataFrame, go.Figure, go.Figure]:
     """Build Tab 2 public-friendly accuracy cards, benchmark table & charts."""
     pal = PLOT_THEMES.get(theme_mode, PLOT_THEMES["light"])
     reg = metrics["regression_2024_2026"]
@@ -696,7 +711,7 @@ def build_accuracy_views(metrics: dict[str, Any], theme_mode: str = "light") -> 
         go.Bar(
             x=friendly_targets,
             y=[reg[k]["empirical_coverage"] * 100 for k in raw_keys],
-            name="Expected Range Hit Rate (%)",
+            name="Nominal 90% Range — Actual Hit Rate (%)",
             marker={"color": pal["indigo"], "cornerradius": 6},
             text=[f"{reg[k]['empirical_coverage'] * 100:.1f}%" for k in raw_keys],
             textposition="outside",
@@ -733,16 +748,62 @@ def build_accuracy_views(metrics: dict[str, Any], theme_mode: str = "light") -> 
             showscale=False,
         )
     )
+    eco_acc = cm_norm[2, 2] * 100.0
+    bal_acc = cm_norm[1, 1] * 100.0
     _style_plot(
         fig_cm,
         title="Eco Rating Accuracy Breakdown (2024–2026 Cars)",
-        subtitle="96.9% of Eco Leaders and 91.7% of Balanced cars are classified accurately",
+        subtitle=f"{eco_acc:.1f}% of Eco Leaders and {bal_acc:.1f}% of Balanced cars are classified accurately",
         theme_mode=theme_mode,
         height=420,
     )
     fig_cm.update_xaxes(title_text="Predicted Eco Rating")
     fig_cm.update_yaxes(title_text="Actual Eco Rating", autorange="reversed", showgrid=False)
-    return acc_cards, pd.DataFrame(table_rows), fig_acc, fig_cm
+
+    # Powertrain-segmented & unseen-family breakdown for Combined Mileage
+    comb_info = reg["comb08"]
+    seg_rows: list[dict[str, Any]] = []
+    for seg_label, s_vals in comb_info.get("by_powertrain", {}).items():
+        seg_rows.append(
+            {
+                "Slice": f"Powertrain · {seg_label}",
+                "Vehicles (2024–2026)": int(s_vals["n_samples"]),
+                "RMSE (MPG/e)": round(float(s_vals["rmse"]), 2),
+                "MAE (MPG/e)": round(float(s_vals["mae"]), 2),
+                "Nominal 90% Coverage": f"{float(s_vals['empirical_coverage']):.1%}",
+                "Avg Band Width": f"{float(s_vals['mean_interval_width']):.1f}",
+            }
+        )
+    fam_labels = {
+        "seen_families": "Model Family · Seen in 2008–2023",
+        "unseen_families": "Model Family · Brand-New (2024–2026)",
+    }
+    for fam_key, fam_title in fam_labels.items():
+        f_vals = comb_info.get("by_model_family_novelty", {}).get(fam_key)
+        if f_vals:
+            seg_rows.append(
+                {
+                    "Slice": fam_title,
+                    "Vehicles (2024–2026)": int(f_vals["n_samples"]),
+                    "RMSE (MPG/e)": round(float(f_vals["rmse"]), 2),
+                    "MAE (MPG/e)": round(float(f_vals["mae"]), 2),
+                    "Nominal 90% Coverage": f"{float(f_vals['empirical_coverage']):.1%}",
+                    "Avg Band Width": f"{float(f_vals['mean_interval_width']):.1f}",
+                }
+            )
+    if not seg_rows:
+        seg_rows.append(
+            {
+                "Slice": "All 2024–2026 Vehicles (re-run training pipeline for powertrain slices)",
+                "Vehicles (2024–2026)": 0,
+                "RMSE (MPG/e)": round(float(comb_info["rmse"]), 2),
+                "MAE (MPG/e)": round(float(comb_info["mae"]), 2),
+                "Nominal 90% Coverage": f"{float(comb_info['empirical_coverage']):.1%}",
+                "Avg Band Width": f"{float(comb_info['mean_interval_width']):.1f}",
+            }
+        )
+
+    return acc_cards, pd.DataFrame(table_rows), pd.DataFrame(seg_rows), fig_acc, fig_cm
 
 
 def build_segments_figure(umap_df: pd.DataFrame, cluster_filter: str = "All Car Groups", theme_mode: str = "light") -> go.Figure:
@@ -893,7 +954,7 @@ def build_app() -> gr.Blocks:
     )
     segment_choices = ["All Car Groups", *list(dict.fromkeys(seg_labels))]
 
-    acc_cards_init, acc_table_init, fig_acc_init, fig_cm_init = build_accuracy_views(metrics, "light")
+    acc_cards_init, acc_table_init, seg_table_init, fig_acc_init, fig_cm_init = build_accuracy_views(metrics, "light")
     fig_seg_init = build_segments_figure(assets["umap"], "All Car Groups", "light")
     shift_cards_init, fig_shift_init, shift_table_init = build_market_shift_views(assets["drift"], "light")
 
@@ -1008,6 +1069,11 @@ def build_app() -> gr.Blocks:
                     acc_plot_out = gr.Plot(value=fig_acc_init, show_label=False)
                     cm_plot_out = gr.Plot(value=fig_cm_init, show_label=False)
                 gr.Dataframe(value=acc_table_init, label="Verified Performance on Unseen 2024–2026 Vehicles", interactive=False)
+                gr.Dataframe(
+                    value=seg_table_init,
+                    label="Combined Mileage Accuracy & Nominal 90% Coverage by Powertrain & Brand-New Model Families",
+                    interactive=False,
+                )
 
             with gr.Tab("3. Car Segments & Standout Models"):
                 seg_filter_in = gr.Dropdown(
@@ -1061,7 +1127,7 @@ def build_app() -> gr.Blocks:
         ) -> tuple[Any, ...]:
             btn_label = "☀️ Switch to Light Mode" if next_mode == "dark" else "🌙 Switch to Dark Mode"
             kpi_h, cf_h, t_probs, why_f, comps = predict_vehicle(*vehicle_args, next_mode)
-            a_cards, _, a_fig, c_fig = build_accuracy_views(metrics, next_mode)
+            a_cards, _, _, a_fig, c_fig = build_accuracy_views(metrics, next_mode)
             s_fig = build_segments_figure(assets["umap"], seg_filter, next_mode)
             d_cards, d_fig, _ = build_market_shift_views(assets["drift"], next_mode)
             return (
