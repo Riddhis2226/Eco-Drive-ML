@@ -468,7 +468,7 @@ def predict_vehicle(
     annual_miles: int,
     cf_scenario: str,
     theme_mode: str,
-) -> tuple[str, str, dict[str, float], go.Figure, pd.DataFrame]:
+) -> tuple[str, str, str, go.Figure, pd.DataFrame]:
     """Predict mileage, emissions, yearly fuel cost, upgrade savings & key drivers."""
     assets = load_runtime_assets()
     pal = PLOT_THEMES.get(theme_mode, PLOT_THEMES["light"])
@@ -487,7 +487,42 @@ def predict_vehicle(
     tier_idx = int(np.argmax(probs))
     raw_tier = INT_TO_TIER[tier_idx]
     public_tier = PUBLIC_TIER_MAP[raw_tier]
-    tier_probs = {PUBLIC_TIER_MAP[GHG_TIER_LABELS[i]]: float(probs[i]) for i in range(len(GHG_TIER_LABELS))}
+    tier_rows_data = sorted(
+        [
+            (PUBLIC_TIER_MAP[GHG_TIER_LABELS[i]], float(probs[i]))
+            for i in range(len(GHG_TIER_LABELS))
+        ],
+        key=lambda item: item[1],
+        reverse=True,
+    )
+    bar_colors = {
+        "Eco Leader": pal["emerald"],
+        "Balanced": pal["amber"],
+        "High Emissions": pal["rose"],
+    }
+    bars_html = "".join(
+        f"""
+        <div style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--body-text-color);margin-bottom:4px;">
+            <span>{t_name}</span>
+            <span style="font-family:'JetBrains Mono',monospace;">{t_prob * 100:.1f}%</span>
+          </div>
+          <div style="width:100%;height:8px;border-radius:999px;background:var(--border-color-primary);overflow:hidden;">
+            <div style="width:{max(t_prob * 100.0, 0.0):.2f}%;height:100%;border-radius:999px;background:{bar_colors[t_name]};"></div>
+          </div>
+        </div>
+        """
+        for t_name, t_prob in tier_rows_data
+    )
+    tier_probs = f"""
+    <div class="eco-card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+        <div class="eco-label" style="margin:0;">Eco Rating Confidence Breakdown</div>
+        <div style="font-size:15px;font-weight:700;color:{bar_colors[public_tier]};">{public_tier} ({probs[tier_idx] * 100:.1f}%)</div>
+      </div>
+      {bars_html}
+    </div>
+    """
 
     energy_unit_cost = 1.35 if fuel_primary == "Electricity" else 3.50
     est_annual_cost = (annual_miles / max(comb_p[0], 5.0)) * energy_unit_cost
@@ -1060,7 +1095,7 @@ def build_app() -> gr.Blocks:
                     with gr.Column(scale=2):
                         kpi_out = gr.HTML()
                         cf_out = gr.HTML()
-                        tier_out = gr.Label(label="Eco Rating Confidence Breakdown")
+                        tier_out = gr.HTML()
                         why_plot_out = gr.Plot(show_label=False)
                         comp_out = gr.Dataframe(
                             label="5 Similar Real Cars in the EPA Database",
