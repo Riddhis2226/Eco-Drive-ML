@@ -1,4 +1,7 @@
-<<<<<<< HEAD
+<p align="center">
+  <img src="assets/banner.png" alt="EcoDrive-ML banner" width="100%" />
+</p>
+
 <div align="center">
 
 # EcoDrive-ML
@@ -73,15 +76,12 @@ flowchart TB
 
 [**Open EcoDrive-ML on Hugging Face Spaces ↗**](https://huggingface.co/spaces/RS2226/eco-drive-ml)
 
-<!-- Add your three actual dashboard screenshots to the repository under assets/ as dashboard_preview_1.png, dashboard_preview_2.png, dashboard_preview_3.png before enabling this 1–2–3 gallery. -->
+## Dashboard overview
 
-<!--
 <p align="center">
-  <img src="assets/dashboard_preview_1.png" alt="EcoDrive-ML app preview 1" width="32%" />
-  <img src="assets/dashboard_preview_2.png" alt="EcoDrive-ML app preview 2" width="32%" />
-  <img src="assets/dashboard_preview_3.png" alt="EcoDrive-ML app preview 3" width="32%" />
+  <img src="assets/dashboard_overview%20(1).png" alt="EcoDrive-ML dashboard overview 1" width="49%" />
+  <img src="assets/dashboard_overview%20(2).png" alt="EcoDrive-ML dashboard overview 2" width="49%" />
 </p>
--->
 
 | App tab | What it does |
 |---|---|
@@ -170,6 +170,3 @@ Eco-Drive-ML/
 [**Try the live EcoDrive-ML app ↗**](https://huggingface.co/spaces/RS2226/eco-drive-ml)
 
 </div>
-=======
-...
->>>>>>> ccdc9a077b4c10555782776ca8f7bd500947192d
