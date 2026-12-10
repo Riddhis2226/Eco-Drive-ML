@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 <div align="center">
 
 # EcoDrive-ML
@@ -169,3 +170,6 @@ Eco-Drive-ML/
 [**Try the live EcoDrive-ML app ↗**](https://huggingface.co/spaces/RS2226/eco-drive-ml)
 
 </div>
+=======
+...
+>>>>>>> ccdc9a077b4c10555782776ca8f7bd500947192d
