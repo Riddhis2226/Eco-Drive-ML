@@ -245,10 +245,14 @@ THEME_TOGGLE_JS = """
     const body = document.body;
     const appEl = document.querySelector("gradio-app");
     const container = document.querySelector(".gradio-container");
+    const bg = getComputedStyle(body).backgroundColor || "";
+    const rgb = bg.match(/\d+/g);
+    const isBgDark = rgb ? ((+rgb[0] * 299 + +rgb[1] * 587 + +rgb[2] * 114) / 1000) < 128 : false;
     const isCurrentlyDark = (
         body.classList.contains("dark") ||
         html.classList.contains("dark") ||
-        (appEl && appEl.classList.contains("dark"))
+        (appEl && appEl.classList.contains("dark")) ||
+        isBgDark
     );
     const next = isCurrentlyDark ? "light" : "dark";
 
@@ -1103,16 +1107,27 @@ def build_app() -> gr.Blocks:
         predict_btn.click(fn=predict_vehicle, inputs=sim_inputs, outputs=sim_outputs)
         INIT_THEME_JS = """
         (...args) => {
+            const html = document.documentElement;
+            const body = document.body;
+            const appEl = document.querySelector("gradio-app");
+            const urlTheme = new URLSearchParams(window.location.search).get("__theme");
+            const bg = getComputedStyle(body).backgroundColor || "";
+            const rgb = bg.match(/\d+/g);
+            const isBgDark = rgb ? ((+rgb[0] * 299 + +rgb[1] * 587 + +rgb[2] * 114) / 1000) < 128 : false;
             const isDark = (
-                document.body.classList.contains("dark") ||
-                document.documentElement.classList.contains("dark")
+                urlTheme === "dark" ||
+                body.classList.contains("dark") ||
+                html.classList.contains("dark") ||
+                (appEl && appEl.classList.contains("dark")) ||
+                isBgDark ||
+                (urlTheme !== "light" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
             );
+            const detected = isDark ? "dark" : "light";
             const updated = [...args];
-            updated[updated.length - 1] = isDark ? "dark" : "light";
+            updated[0] = detected;
             return updated;
         }
         """
-        demo.load(fn=predict_vehicle, inputs=sim_inputs, outputs=sim_outputs, js=INIT_THEME_JS)
 
         seg_filter_in.change(
             fn=lambda seg, t: build_segments_figure(assets["umap"], seg, t),
@@ -1146,25 +1161,33 @@ def build_app() -> gr.Blocks:
                 d_fig,
             )
 
+        theme_inputs = [theme_state, seg_filter_in, *sim_inputs[:-1]]
+        theme_outputs = [
+            theme_state,
+            theme_btn,
+            kpi_out,
+            cf_out,
+            tier_out,
+            why_plot_out,
+            comp_out,
+            acc_cards_out,
+            acc_plot_out,
+            cm_plot_out,
+            seg_plot_out,
+            shift_cards_out,
+            shift_plot_out,
+        ]
         theme_btn.click(
             fn=toggle_theme,
-            inputs=[theme_state, seg_filter_in, *sim_inputs[:-1]],
-            outputs=[
-                theme_state,
-                theme_btn,
-                kpi_out,
-                cf_out,
-                tier_out,
-                why_plot_out,
-                comp_out,
-                acc_cards_out,
-                acc_plot_out,
-                cm_plot_out,
-                seg_plot_out,
-                shift_cards_out,
-                shift_plot_out,
-            ],
+            inputs=theme_inputs,
+            outputs=theme_outputs,
             js=THEME_TOGGLE_JS,
+        )
+        demo.load(
+            fn=toggle_theme,
+            inputs=theme_inputs,
+            outputs=theme_outputs,
+            js=INIT_THEME_JS,
         )
 
         # 1-Click Sample Vehicle Presets
